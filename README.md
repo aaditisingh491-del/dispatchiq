@@ -1,59 +1,188 @@
 # DispatchIQ
 
-**Live demo:** https://dispatchiq-y2qt.onrender.com
+### A full-stack logistics simulation for smarter dispatch decisions
 
-DispatchIQ is a synthetic logistics simulation for managing fleet capacity and delivery workflows. It does **not** use real GPS data or provide real-time delivery tracking. The local preview works without credentials; its sample data is temporary and resets on reload. Signed-in accounts use persistent Neon data.
+[![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Express](https://img.shields.io/badge/Express-API-000000?logo=express&logoColor=white)](https://expressjs.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)](https://neon.com/)
+[![Gemini](https://img.shields.io/badge/Gemini-Advisory%20AI-8E75B2?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![Chart.js](https://img.shields.io/badge/Chart.js-Analytics-FF6384?logo=chartdotjs&logoColor=white)](https://www.chartjs.org/)
+[![Playwright](https://img.shields.io/badge/Playwright-Browser%20tests-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev/)
 
-## Features and technology
+**[Explore the live demo →](https://dispatchiq-y2qt.onrender.com/)** · [Features](#key-features) · [Architecture](#system-architecture) · [API](#api-endpoints) · [Run locally](#installation)
 
-- Account-scoped fleet and delivery management, automatic and manual dispatch, and a simulated delivery lifecycle.
-- A locally bundled interactive Delhi schematic, moving vehicle markers, routes and information popups. **The map and tracking are simulations, not real GPS or navigation.**
-- Chart.js delivery history with 7-day and 30-day filters and metrics calculated from each signed-in account's records.
-- Advisory Gemini logistics insights; recommendations never dispatch vehicles automatically.
-- Responsive layouts, keyboard controls, reduced-motion support and original bundled hero illustrations.
+DispatchIQ brings fleet management, delivery workflows, historical analytics, and advisory AI into one responsive dashboard. It pairs a Node.js API with account-scoped Neon PostgreSQL data and demonstrates how priority, capacity, and distance can inform vehicle assignment.
 
-The stack is Node.js and Express, Neon PostgreSQL, vanilla JavaScript, Chart.js, JWT authentication, Gemini, and Playwright.
+> **Simulation notice:** The Delhi map, vehicle locations, movement, routes, and preview data are synthetic. The schematic is not a geographic basemap, real GPS tracking, or a navigation tool. AI recommendations are advisory and never execute dispatch.
+
+## Key features
+
+- **Fleet and delivery management:** Create and update vehicles and deliveries, track status, and review recent activity.
+- **Automatic and manual dispatch:** Match pending deliveries with available vehicles, or choose a specific delivery and vehicle.
+- **Interactive Delhi fleet map:** Inspect markers, destinations and route lines; use vehicle popups and zoom controls. The original schematic is bundled locally and makes no map-tile requests.
+- **Delivery analytics:** View account-scoped metrics, status breakdowns, and Chart.js history with 7-day and 30-day filters. The unauthenticated demo uses clearly labeled synthetic activity.
+- **Gemini logistics assistant:** Ask for fleet and delivery insights; unavailable AI requests return a graceful advisory fallback.
+- **Persistent simulation:** Signed-in records are stored in PostgreSQL. In-transit positions advance when the dashboard polls the API; status transitions remain manual.
+- **Accessible, responsive interface:** Desktop and mobile layouts, keyboard controls, reduced-motion support, and locally bundled hero illustrations.
 
 ## Screenshots
 
-![Synthetic Delhi dashboard](docs/screenshots/dashboard.jpg)
-![Delhi map and delivery chart](docs/screenshots/map-chart.jpg)
-![Mobile dashboard](docs/screenshots/mobile.jpg)
+**Operations dashboard**
 
-## Local setup
+![DispatchIQ dashboard with synthetic Delhi fleet and delivery analytics](docs/screenshots/dashboard.jpg)
 
-Requirements: Node.js 20+ and npm. Clone this repository, run `npm ci`, then `npm start` and visit http://localhost:3000. If port 3000 is in use, run `PORT=4177 npm start`. Without configuration, the landing page and temporary synthetic dashboard remain available; authentication and persistent API endpoints return 503.
+**Delhi schematic and performance chart**
 
-For persistence, copy `.env.example` to `.env` and set `DATABASE_URL` and a random `JWT_SECRET` of at least 32 characters. Create a **separate** Neon project for DispatchIQ. Use its Postgres connection string with a trusted certificate chain and hostname; the Neon pooled connection string is supported. The app requires TLS certificate verification and does not accept connection-string options that disable it. `DATABASE_CA` may contain a trusted PEM with newline characters represented as `\n` when a custom CA is necessary. Startup creates the tables and indexes, so the database role needs schema-creation privileges. Never commit `.env` or share credentials in chat. Generate a secret locally with `openssl rand -base64 48` and paste it directly into `.env`.
+![Simulated Delhi map alongside delivery performance chart](docs/screenshots/map-chart.jpg)
 
-Optionally set `GEMINI_API_KEY` to enable the advisory assistant. Create a key in Google AI Studio and store it only in `.env` or Render's secret settings. Without a key, the assistant returns a deterministic fallback. The assistant cannot execute dispatch. AI receives the signed-in account's synthetic fleet and delivery fields along with the question; do not enter real customer or location data.
+**Mobile dashboard**
 
-## Architecture
+![DispatchIQ mobile dashboard](docs/screenshots/mobile.jpg)
 
-Express serves the static client and REST API; PostgreSQL stores users, drivers, vehicles, orders, assignments, and delivery history. Passwords are bcrypt-hashed; JWTs expire after eight hours. The API scopes queries by the authenticated account. Input validation, request size limits, rate limits, security headers, generic errors, and verified TLS are applied. No service-role credential is used. JWTs are kept in browser session storage; this prototype has not undergone a production security audit.
+## Technology stack
 
-Dispatch serializes operations per account in a transaction, selects the oldest highest-priority pending order, and chooses the nearest available vehicle with enough capacity using Haversine distance. Database unique indexes prevent an active vehicle or order from being assigned twice. Estimated minutes assume straight-line distance multiplied by 1.3 at 35 km/h; this is an illustrative approximation, not traffic-aware routing. Statuses progress Pending → Assigned → In Transit → Delivered, with cancellation from nonterminal states. Ending an assignment releases the vehicle and records its history.
+| Layer | Technologies |
+| --- | --- |
+| Frontend | HTML, CSS, vanilla JavaScript, Chart.js, original SVG artwork |
+| Backend | Node.js, Express, Zod, bcryptjs, JWT |
+| Database | PostgreSQL hosted on Neon, `pg` |
+| AI | Gemini API with bounded retries and fallback |
+| Testing | Node.js test runner, Playwright (Chromium and WebKit) |
+| Hosting | Render Node web service |
 
-If the local system resolver refuses Neon DNS while public DNS works, start with `NEON_DOH_FALLBACK=1 npm start`. This optional fallback queries Cloudflare DNS over HTTPS and still verifies the original Neon hostname and certificate. Do not use it unless needed.
+## System architecture
 
-The unauthenticated preview moves synthetic in-transit vehicles toward their destination in the browser. Persistent in-transit vehicles advance when the dashboard polls the API, using elapsed time at the documented simulated speed. Status changes remain manual. The dashboard charts completed deliveries by day over the last 30 days. Landing preview metrics are illustrative. Maps use an original bundled Delhi schematic with illustrative roads and positions; it is not a geographic basemap or navigational tool and makes no external tile requests. The unauthenticated demo includes synthetic Delhi vehicles and historical orders. The three original hero SVGs are bundled locally and available under the MIT terms documented in `public/art/LICENCE.md`. Manrope and Playfair Display font files are bundled locally under their respective SIL Open Font Licenses.
+```mermaid
+flowchart LR
+    Browser[Browser: dashboard, Delhi schematic, Chart.js] -->|HTTPS / REST| API[Node.js + Express API]
+    API -->|Verified TLS| DB[(Neon PostgreSQL)]
+    API -->|Synthetic fleet and delivery context| AI[Gemini API]
+    AI -->|Advisory response or fallback| API
+    API -->|Account-scoped JSON| Browser
+```
 
-## Commands and deployment
+Express serves the static frontend and REST API. The demo dashboard runs on temporary sample data; signed-in accounts use persistent, account-scoped database records. JWTs are stored in browser session storage and expire after eight hours.
 
-- `npm test` runs unit and refresh-coordination tests; database integration tests are opt-in.
-- `npm audit --omit=dev` checks production dependencies.
-- `render.yaml` prepares a Render free web service. Set `DATABASE_URL` and `GEMINI_API_KEY` as secrets in Render; Render generates `JWT_SECRET`. Confirm current free-tier availability and limitations before deployment. Automatic deploys are disabled in the Blueprint; deployments must be triggered explicitly. Render free services can incur bandwidth charges beyond included limits, so confirm workspace billing and usage before any deployment.
+## Database schema
 
-## Verification and limitations
+```mermaid
+erDiagram
+    USERS ||--o{ DRIVERS : owns
+    USERS ||--o{ VEHICLES : owns
+    USERS ||--o{ ORDERS : owns
+    USERS ||--o{ ASSIGNMENTS : owns
+    USERS ||--o{ DELIVERY_HISTORY : owns
+    DRIVERS o|--o{ VEHICLES : drives
+    ORDERS ||--o{ ASSIGNMENTS : has
+    VEHICLES ||--o{ ASSIGNMENTS : handles
+    ORDERS ||--o{ DELIVERY_HISTORY : records
+```
 
-The owner reported that all 20 Playwright tests passed on macOS across Chromium and WebKit desktop and mobile profiles in approximately 2.5 minutes. The Node suite also passed all six tests with Neon integration enabled, including account isolation, lifecycle, concurrent dispatch and refresh coordination. The deployed Render service was also verified with synthetic accounts: authentication, persisted records, account isolation, automatic and manual dispatch, movement, delivery analytics, and a live Gemini response passed. The desktop and mobile demo dashboard were checked in a browser.
+| Table | Purpose and selected fields |
+| --- | --- |
+| `users` | Account email and bcrypt password hash |
+| `drivers` | Account-owned driver names |
+| `vehicles` | Driver, capacity, simulated coordinates and availability |
+| `orders` | Customer, destination, coordinates, weight, priority and status |
+| `assignments` | Order–vehicle pairing, ETA, timestamps and last simulated movement |
+| `delivery_history` | Timestamped order status events |
 
-Run `RUN_DB_TESTS=1 npm test` only against a dedicated test database: it creates synthetic accounts and records. Inspect the cleanup candidates with `NEON_DOH_FALLBACK=1 node scripts/cleanup-test-accounts.js`, then add `--delete` to remove accounts matching the suite's verified synthetic credentials and their records. Omit the DNS fallback if not required.
+Foreign keys connect records to their owners. Partial unique indexes allow at most one active assignment per vehicle and per order. The schema and its idempotent update run at application startup; the database role needs schema-creation privileges.
 
-This is a portfolio simulation, not a production security audit or real logistics tracking system. Record lists and the map are capped at 500 records per entity.
+## Dispatch algorithm
 
-## Dashboard metrics
+1. Lock the account row within a database transaction to serialize dispatch requests for that account.
+2. For automatic dispatch, select the oldest pending order within the highest priority: High, then Normal, then Low.
+3. Filter to available vehicles with enough capacity, then choose the nearest using Haversine distance. Vehicle ID breaks distance ties.
+4. Estimate travel time using straight-line distance × 1.3 at 35 km/h; this is illustrative and is not traffic-aware routing.
+5. Record the assignment and status event. Database constraints prevent duplicate active assignments. Manual dispatch supplies a specific order and vehicle and still validates eligibility.
 
-The synthetic preview shows fabricated example activity, clearly labeled as a demo; it is not persisted. Signed-in metrics are calculated from the account’s own records. On-time rate counts delivered assignments completed within their recorded estimated minutes, measured from assignment time. Average ETA is the mean of recorded assignment estimates. A dash indicates insufficient data. Historical bars count delivery status events per day. Summary totals and the status breakdown are aggregated across the entire account; record lists and the map currently show at most 500 records per entity.
+The delivery lifecycle is **Pending → Assigned → In Transit → Delivered**, with cancellation available from nonterminal states. Finishing an assignment releases its vehicle and records the event.
 
-Browser tests (run outside a restricted sandbox): run `npm ci`, `npx playwright install chromium webkit`, start the application with `PORT=4181 npm start`, then run `npx playwright test` in another terminal. Use `NEON_DOH_FALLBACK=1 PORT=4181 npm start` only if the system resolver cannot resolve Neon. View the HTML results with `npx playwright show-report`. The browser tests register synthetic accounts in the configured database; use the verified cleanup script described above to remove them. The suite covers four desktop/mobile engine profiles but is not an exhaustive audit of every control.
+## API endpoints
+
+All endpoints use the `/api` prefix. Except for health, registration, and login, requests require `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | Service health and database configuration status |
+| `POST` | `/auth/register` | Create an account |
+| `POST` | `/auth/login` | Sign in and receive a JWT |
+| `GET` | `/data` | Retrieve account-scoped fleet, deliveries, assignments and history; advance simulated movement |
+| `POST` | `/vehicles` | Create a vehicle and driver |
+| `PATCH` | `/vehicles/:id` | Update an available vehicle |
+| `POST` | `/orders` | Create a delivery |
+| `PATCH` | `/orders/:id` | Update a pending delivery |
+| `PATCH` | `/orders/:id/status` | Advance or cancel a delivery |
+| `POST` | `/dispatch` | Auto-dispatch, or provide `orderId` and `vehicleId` for manual dispatch |
+| `GET` | `/analytics` | Retrieve account metrics and historical delivery counts |
+| `POST` | `/assistant` | Request advisory logistics analysis |
+
+## Security and privacy
+
+- Passwords are bcrypt-hashed; signed JWTs expire after eight hours. Queries are scoped to the authenticated account.
+- Database connections verify TLS certificates and hostnames. Never disable verification to work around connection problems.
+- Zod validation, rate limits, request-size limits, security headers and generic server errors protect API boundaries.
+- Secrets belong in environment variables, not source control. `.env` is ignored; `.env.example` contains placeholders only.
+- The Gemini request includes the signed-in account's fleet and delivery fields plus the question. Use synthetic data; do not enter real customer or location information.
+- This portfolio project has not undergone an independent production security audit. Record lists and the map are capped at 500 records per entity.
+
+## Testing and verification
+
+| Check | Latest verified result |
+| --- | --- |
+| Playwright on macOS | **20/20 passed**, across Chromium and WebKit desktop and mobile profiles, as reported by the project owner |
+| Node tests with Neon integration | **6/6 passed**, including account isolation, delivery lifecycle, concurrent dispatch and refresh coordination |
+| Production API | Health, registration, login, persistence, isolation, automatic and manual dispatch, duplicate prevention, simulated movement and historical analytics passed with disposable data |
+| Production AI | Live Gemini response returned without fallback |
+| Production UI | Desktop and 390px mobile dashboard checked; map and chart controls exercised; no console errors observed during the check |
+| Dependency audit | `npm audit --omit=dev` reported zero known vulnerabilities at the time of the check |
+
+Production test accounts and their associated synthetic records were removed after verification. Browser coverage is not an exhaustive audit of every control.
+
+## Installation
+
+**Requirements:** Node.js 20+, npm, and a dedicated Neon PostgreSQL database for persistent features.
+
+```bash
+git clone https://github.com/aaditisingh491-del/dispatchiq.git
+cd dispatchiq
+npm ci
+cp .env.example .env
+```
+
+Set these values in `.env`:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Neon PostgreSQL connection URI; direct and pooled endpoints are supported |
+| `JWT_SECRET` | Random secret of at least 32 characters; generate locally with `openssl rand -base64 48` |
+| `GEMINI_API_KEY` | Optional Gemini API key for live advisory responses |
+| `DATABASE_CA` | Optional trusted PEM for a custom CA, with newlines represented as `\n` |
+| `PORT` | Optional HTTP port; defaults to `3000` |
+| `NEON_DOH_FALLBACK` | Optional `1` for DNS-over-HTTPS fallback when the local resolver cannot resolve Neon |
+
+The fallback still verifies the original database hostname and certificate. Without database configuration, the landing page and temporary demo remain available, while authentication and persistent APIs return 503.
+
+```bash
+npm start
+# Open http://localhost:3000
+```
+
+### Run tests
+
+```bash
+npm test                         # Unit and refresh-coordination tests
+RUN_DB_TESTS=1 npm test          # Includes Neon integration; use a dedicated test database
+npm audit --omit=dev             # Production dependency audit
+npx playwright install chromium webkit
+PORT=4181 npm start              # Start the server in one terminal
+npx playwright test               # Run in another terminal
+npx playwright show-report
+```
+
+Database and browser tests create synthetic accounts. To inspect verified cleanup candidates, run `node scripts/cleanup-test-accounts.js`; add `--delete` to remove matching verified test accounts and their associated records. Prefix the command with `NEON_DOH_FALLBACK=1` only if needed.
+
+## Deployment and limitations
+
+The included `render.yaml` specifies a free Render web service with manual deployments. Set `DATABASE_URL` and `GEMINI_API_KEY` as Render secrets; Render generates `JWT_SECRET`. Free services can spin down after inactivity, and workspace usage beyond included limits can incur charges or suspend services. Verify current limits and billing before use. The live demo is a portfolio simulation rather than a production logistics system.
