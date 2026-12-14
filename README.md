@@ -1,5 +1,7 @@
 # DispatchIQ
 
+**Live demo:** https://dispatchiq-y2qt.onrender.com
+
 DispatchIQ is a synthetic logistics simulation for managing fleet capacity and delivery workflows. It does **not** use real GPS data or provide real-time delivery tracking. The local preview works without credentials; its sample data is temporary and resets on reload. Signed-in accounts use persistent Neon data.
 
 ## Features and technology
@@ -44,7 +46,7 @@ The unauthenticated preview moves synthetic in-transit vehicles toward their des
 
 ## Verification and limitations
 
-The owner reported that all 20 Playwright tests passed on macOS across Chromium and WebKit desktop and mobile profiles in approximately 2.5 minutes. The Node suite also passed all six tests with Neon integration enabled, including account isolation, lifecycle, concurrent dispatch and refresh coordination. These results describe the local environment; they do not establish production deployment verification.
+The owner reported that all 20 Playwright tests passed on macOS across Chromium and WebKit desktop and mobile profiles in approximately 2.5 minutes. The Node suite also passed all six tests with Neon integration enabled, including account isolation, lifecycle, concurrent dispatch and refresh coordination. The deployed Render service was also verified with synthetic accounts: authentication, persisted records, account isolation, automatic and manual dispatch, movement, delivery analytics, and a live Gemini response passed. The desktop and mobile demo dashboard were checked in a browser.
 
 Run `RUN_DB_TESTS=1 npm test` only against a dedicated test database: it creates synthetic accounts and records. Inspect the cleanup candidates with `NEON_DOH_FALLBACK=1 node scripts/cleanup-test-accounts.js`, then add `--delete` to remove accounts matching the suite's verified synthetic credentials and their records. Omit the DNS fallback if not required.
 
